@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Project Brief Review Tool</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #1e293b; }
+    header { background: #1e3a8a; color: #fff; padding: 18px 24px; }
+    header h1 { margin: 0; font-size: 1.45rem; }
+    header p { margin: 4px 0 0; font-size: 0.9rem; color: #dbeafe; }
+    .container { max-width: 1050px; margin: 22px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 10px; padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; font-size: 0.96rem; resize: vertical; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    button { border: none; border-radius: 7px; padding: 10px 16px; font-size: 0.94rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .quote-box { background: #f8fafc; border-left: 4px solid #64748b; padding: 10px 14px; font-style: italic; color: #334155; border-radius: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; margin-bottom: 8px; }
+    .b-confirmed { background: #dcfce7; color: #166534; }
+    .b-unclear { background: #fef3c7; color: #92400e; }
+    .b-missing { background: #fee2e2; color: #991b1b; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    li { margin-bottom: 8px; line-height: 1.4; }
+    small.quote { display: block; color: #64748b; margin-top: 2px; }
+    .editable-area { min-height: 110px; background: #fcfcfd; }
+    #results { display: none; }
+    .status-msg { font-size: 0.9rem; color: #16a34a; font-weight: 600; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>BriefReady</h1>
+    <p>Turn vague client project requests into structured, reviewable briefs without guessing requirements.</p>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <label for="requestInput"><strong>Paste Client Project Request</strong></label>
+      <textarea id="requestInput" rows="4" placeholder="Example: Build a modern website for my restaurant. Include menu, online ordering and contact details. I need it ASAP."></textarea>
+      <div class="btn-row">
+        <button class="btn-primary" id="analyzeBtn" onclick="reviewBrief()">Generate Draft Brief</button>
+        <button class="btn-secondary" onclick="loadSample()">Try Sample Request</button>
+        <button class="btn-secondary" onclick="clearAll()">Clear</button>
+      </div>
+    </div>
+
+    <div id="results">
+      <div class="card">
+        <strong>Original Request Quoted</strong>
+        <div class="quote-box" id="quotedOriginal" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <span class="badge b-confirmed">CONFIRMED REQUIREMENTS</span>
+          <ul id="confirmedList"></ul>
+        </div>
+        <div class="card">
+          <span class="badge b-unclear">UNCLEAR WORDING</span>
+          <ul id="unclearList"></ul>
+        </div>
+        <div class="card">
+          <span class="badge b-missing">MISSING DECISIONS</span>
+          <ul id="missingList"></ul>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <strong>Deliverables Checklist (Editable)</strong>
+          <textarea id="deliverablesEdit" class="editable-area" rows="6" style="margin-top:8px;"></textarea>
+        </div>
+        <div class="card">
+          <strong>Questions to Put to the Client (Editable)</strong>
+          <textarea id="questionsEdit" class="editable-area" rows="6" style="margin-top:8px;"></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Draft Project Brief (Editable — Review Before Sharing)</strong>
+        <textarea id="draftBriefEdit" class="editable-area" rows="8" style="margin-top:8px;"></textarea>
+        <div class="btn-row">
+          <button class="btn-success" onclick="copyFullOutput()">Copy Complete Reviewed Brief</button>
+          <span class="status-msg" id="copyStatus"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function loadSample() {
+      document.getElementById("requestInput").value =
+        "Build a modern website for my restaurant. Include menu, online ordering and contact details. I need it ASAP.";
+    }
+
+    function clearAll() {
+      document.getElementById("requestInput").value = "";
+      document.getElementById("results").style.display = "none";
+      document.getElementById("copyStatus").textContent = "";
+    }
+
+    async function reviewBrief() {
+      const text = document.getElementById("requestInput").value.trim();
+      if (!text) {
+        alert("Please paste a project request first.");
+        return;
+      }
+      const btn = document.getElementById("analyzeBtn");
+      btn.textContent = "Analyzing...";
+      btn.disabled = true;
+
+      try {
+        const res = await fetch("/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ request_text: text })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || "Something went wrong.");
+          return;
+        }
+
+        document.getElementById("quotedOriginal").textContent = '"' + data.original_request + '"';
+
+        const confUl = document.getElementById("confirmedList");
+        confUl.innerHTML = "";
+        (data.confirmed || []).forEach(c => {
+          const li = document.createElement("li");
+          li.innerHTML = `<strong>${escapeHtml(c.item)}</strong><small class="quote">Quote: "${escapeHtml(c.quote)}"</small>`;
+          confUl.appendChild(li);
+        });
+
+        const uncUl = document.getElementById("unclearList");
+        uncUl.innerHTML = "";
+        if ((data.unclear || []).length === 0) {
+          uncUl.innerHTML = "<li>No obvious vague terms flagged.</li>";
+        } else {
+          data.unclear.forEach(u => {
+            const li = document.createElement("li");
+            li.innerHTML = `<strong>${escapeHtml(u.item)}</strong> — ${escapeHtml(u.reason)}<small class="quote">Quote: "${escapeHtml(u.quote)}"</small>`;
+            uncUl.appendChild(li);
+          });
+        }
+
+        const misUl = document.getElementById("missingList");
+        misUl.innerHTML = "";
+        (data.missing || []).forEach(m => {
+          const li = document.createElement("li");
+          li.textContent = m;
+          misUl.appendChild(li);
+        });
+
+        document.getElementById("deliverablesEdit").value =
+          (data.deliverables || []).map(d => "[ ] " + d).join("\n");
+
+        document.getElementById("questionsEdit").value =
+          (data.questions || []).map((q, i) => `${i + 1}. ${q}`).join("\n");
+
+        document.getElementById("draftBriefEdit").value = data.draft_brief || "";
+
+        document.getElementById("results").style.display = "block";
+        document.getElementById("copyStatus").textContent = "";
+      } catch (err) {
+        alert("Could not connect to server. Please try again.");
+      } finally {
+        btn.textContent = "Generate Draft Brief";
+        btn.disabled = false;
+      }
+    }
+
+    function copyFullOutput() {
+      const original = document.getElementById("quotedOriginal").textContent;
+      const brief = document.getElementById("draftBriefEdit").value;
+      const deliverables = document.getElementById("deliverablesEdit").value;
+      const questions = document.getElementById("questionsEdit").value;
+
+      const combined = [
+        "=== BRIEFREADY REVIEWED OUTPUT ===",
+        "",
+        "ORIGINAL CLIENT REQUEST:",
+        original,
+        "",
+        brief,
+        "",
+        "DELIVERABLES CHECKLIST:",
+        deliverables,
+        "",
+        "QUESTIONS FOR CLIENT:",
+        questions
+      ].join("\n");
+
+      navigator.clipboard.writeText(combined).then(() => {
+        document.getElementById("copyStatus").textContent = "Copied to clipboard!";
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """);
+    }
+  </script>
+</body>
+</html>
