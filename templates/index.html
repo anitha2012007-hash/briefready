@@ -209,5 +209,53 @@
         .replace(/"/g, """);
     }
   </script>
+  <script>
+function generateDraft() {
+  const inputEl = document.querySelector("textarea, input[type='text']");
+  const text = inputEl ? inputEl.value.trim() : "";
+  if (!text) {
+    alert("Please enter a client project request first.");
+    return;
+  }
+</script>
+  <script>
+function generateDraft() {
+  const inputEl = document.querySelector("textarea, input[type='text']");
+  const text = inputEl ? inputEl.value.trim() : "";
+  if (!text) {
+    alert("Please enter a client project request first.");
+    return;
+  }
+
+ 
+</script>
 </body>
+  <script>
+function generateDraft() {
+  const inputEl = document.querySelector("textarea, input[type='text']");
+  const text = inputEl ? inputEl.value.trim() : "";
+  if (!text) {
+    alert("Please enter a client project request first.");
+    return;
+  }
+
+  let outputEl = document.getElementById("brief-output");
+  if (!outputEl) {
+    outputEl = document.createElement("div");
+    outputEl.id = "brief-output";
+    outputEl.style.marginTop = "20px";
+    outputEl.style.padding = "16px";
+    outputEl.style.border = "1px solid #cbd5e1";
+    outputEl.style.borderRadius = "8px";
+    outputEl.style.background = "#f8fafc";
+    document.body.appendChild(outputEl);
+  }
+
+  outputEl.innerHTML =
+    "<h3>Draft Project Brief</h3>" +
+    "<p><strong>Original Request:</strong> " + text.replace(/</g, "&lt;") + "</p>" +
+    "<p><strong>Confirmed Scope:</strong> Review client requirements and confirm core features.</p>" +
+    "<p><strong>Clarifications Needed:</strong> Exact deadline, budget, and deliverables [To be confirmed].</p>";
+}
+</script>
 </html>
