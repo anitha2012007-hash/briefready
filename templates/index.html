@@ -44,13 +44,18 @@
       <label for="requestInput"><strong>Paste Client Project Request</strong></label>
       <textarea id="requestInput" rows="4" placeholder="Example: Build a modern website for my restaurant. Include menu, online ordering and contact details. I need it ASAP."></textarea>
       <div class="btn-row">
-        <button class="btn-primary" id="analyzeBtn" onclick="reviewBrief()">Generate Draft Brief</button>
+        <button class="btn-primary" id="analyzeBtn" onclick="reviewBrief(false)">Generate Draft Brief</button>
         <button class="btn-secondary" onclick="loadSample()">Try Sample Request</button>
         <button class="btn-secondary" onclick="clearAll()">Clear</button>
       </div>
     </div>
 
     <div id="results">
+      <div class="card">
+        <strong id="modeLabel"></strong>
+        <ul id="traceList"></ul>
+      </div>
+
       <div class="card">
         <strong>Original Request Quoted</strong>
         <div class="quote-box" id="quotedOriginal" style="margin-top:8px;"></div>
@@ -83,6 +88,15 @@
       </div>
 
       <div class="card">
+        <label for="answersInput"><strong>Client's Answers</strong></label>
+        <textarea id="answersInput" rows="4" placeholder="Paste the client's replies here, then update the brief." style="margin-top:8px;"></textarea>
+        <div class="btn-row">
+          <button class="btn-primary" id="updateBtn" onclick="reviewBrief(true)">Update Brief with Answers</button>
+        </div>
+        <small class="quote">Updating regenerates the boxes, replacing any edits you made.</small>
+      </div>
+
+      <div class="card">
         <strong>Draft Project Brief (Editable — Review Before Sharing)</strong>
         <textarea id="draftBriefEdit" class="editable-area" rows="8" style="margin-top:8px;"></textarea>
         <div class="btn-row">
@@ -101,17 +115,21 @@
 
     function clearAll() {
       document.getElementById("requestInput").value = "";
+      document.getElementById("answersInput").value = "";
       document.getElementById("results").style.display = "none";
       document.getElementById("copyStatus").textContent = "";
     }
 
-    async function reviewBrief() {
+    async function reviewBrief(isUpdate) {
       const text = document.getElementById("requestInput").value.trim();
       if (!text) {
         alert("Please paste a project request first.");
         return;
       }
-      const btn = document.getElementById("analyzeBtn");
+      const answersBox = document.getElementById("answersInput");
+      if (!isUpdate) answersBox.value = "";
+      const btn = document.getElementById(isUpdate ? "updateBtn" : "analyzeBtn");
+      const label = btn.textContent;
       btn.textContent = "Analyzing...";
       btn.disabled = true;
 
@@ -119,7 +137,7 @@
         const res = await fetch("/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ request_text: text })
+          body: JSON.stringify({ request_text: text, answers: answersBox.value.trim() })
         });
         const data = await res.json();
         if (!res.ok) {
@@ -128,6 +146,16 @@
         }
 
         document.getElementById("quotedOriginal").textContent = '"' + data.original_request + '"';
+
+        document.getElementById("modeLabel").textContent =
+          data.mode === "ai" ? "Reviewed by AI agent" : "Basic mode (keyword rules, no AI)";
+        const traceUl = document.getElementById("traceList");
+        traceUl.innerHTML = "";
+        (data.trace || []).forEach(t => {
+          const li = document.createElement("li");
+          li.textContent = t;
+          traceUl.appendChild(li);
+        });
 
         const confUl = document.getElementById("confirmedList");
         confUl.innerHTML = "";
@@ -170,7 +198,7 @@
       } catch (err) {
         alert("Could not connect to server. Please try again.");
       } finally {
-        btn.textContent = "Generate Draft Brief";
+        btn.textContent = label;
         btn.disabled = false;
       }
     }
@@ -186,6 +214,9 @@
         "",
         "ORIGINAL CLIENT REQUEST:",
         original,
+        "",
+        "CLIENT ANSWERS:",
+        document.getElementById("answersInput").value.trim() || "(none yet)",
         "",
         brief,
         "",
