@@ -54,6 +54,8 @@ def fallback_analyze(raw_text):
     # Extract concrete stated items from sentences
     for s in sentences:
         s_low = s.lower()
+        if re.fullmatch(r"(i|we) need (it|this) (asap|soon|urgently|quickly)", s_low):
+            continue
         if any(k in s_low for k in ["build", "create", "make", "need", "want", "website", "app", "portal", "system"]):
             confirmed.append({
                 "item": s,
